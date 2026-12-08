@@ -1,0 +1,3 @@
+Archivo yazı tipi SIL Open Font License 1.1 ile lisanslıdır.
+Copyright 2016 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+Lisans metni: https://openfontlicense.org

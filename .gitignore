@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+fsdd/
+python/data/
+mobile/node_modules/
+mobile/android/
+mobile/ios/
+.DS_Store

@@ -1,0 +1,7 @@
+{
+  "appId": "tr.edu.firat.duraksiz",
+  "appName": "Duraksız",
+  "webDir": "www",
+  "android": { "backgroundColor": "#eceef2" },
+  "ios": { "backgroundColor": "#eceef2", "contentInset": "never" }
+}
