@@ -1,12 +1,13 @@
 {
   "name": "duraksiz",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Duraksız — ses kayıtlarında konuşma/sessizlik tespiti tabanlı mobil uygulama (Fırat Üniversitesi Bilgisayar Mühendisliği Tasarım Projesi)",
   "type": "module",
   "scripts": {
     "start": "npx --yes http-server www -p 8080 -c-1",
     "test": "node --test tests/*.test.mjs",
+    "signal": "node server/signal.mjs",
     "android": "npx cap add android && node scripts/native-permissions.mjs && npx cap sync android",
     "ios": "npx cap add ios && node scripts/native-permissions.mjs && npx cap sync ios",
     "sync": "npx cap sync",

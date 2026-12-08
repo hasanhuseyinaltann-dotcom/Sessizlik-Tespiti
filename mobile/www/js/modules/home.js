@@ -22,6 +22,9 @@ const ART = {
   game: `<svg class="art" viewBox="0 0 200 64" preserveAspectRatio="xMaxYMid meet">${bars([8, 16, 30, 44, 28, 20, 36, 50, 36, 20, 28, 44, 30, 16, 8], { dim: [8, 9, 10, 11, 12, 13, 14] })}
     <path d="M52 2v60" stroke="#fff" stroke-width="2" opacity=".8"/></svg>`,
   // lab: düzgün dalga biçim değiştiriyor
+  // görüşme: iki taraftan gelip ortada buluşan dalgalar
+  call: `<svg class="art" viewBox="0 0 200 64" preserveAspectRatio="xMaxYMid meet">${bars([10, 20, 34, 46, 30, 18], { step: 8 })}
+    <g transform="translate(200 0) scale(-1 1)">${bars([10, 20, 34, 46, 30, 18], { step: 8, dim: [0, 1, 2, 3, 4, 5] })}</g></svg>`,
   lab: `<svg class="art" viewBox="0 0 200 64" preserveAspectRatio="xMaxYMid meet">
     <path d="M0 32 C 12 4, 24 4, 36 32 S 60 60, 72 32 S 96 4, 108 32" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".95"/>
     <path d="M114 32 l8 -18 l8 36 l8 -30 l8 24 l8 -16 l8 10 l8 -6 l8 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" opacity=".95"/></svg>`,
@@ -38,6 +41,7 @@ export function mount(root, { go }) {
     <button class="mode-card" data-mode="cut" data-go="cut">${ART.cut}<div><h2>Sessizlik Kırpıcı</h2><p>Duraksamaları bul, sil, zaman kazan.</p></div><span class="go">${icon('chevron')}</span></button>
     <button class="mode-card" data-mode="game" data-go="game">${ART.game}<div><h2>Tersine Tahmin</h2><p>Tersten çalınan sesi taklit et, cümleyi bul.</p></div><span class="go">${icon('chevron')}</span></button>
     <button class="mode-card" data-mode="lab" data-go="lab">${ART.lab}<div><h2>Ses Lab</h2><p>15 ses tipi, 0,5x ile 2x arası hız.</p></div><span class="go">${icon('chevron')}</span></button>
+    <button class="mode-card" data-mode="call" data-go="call">${ART.call}<div><h2>Sesli Görüşme</h2><p>Arkadaşınla konuş, sesin robot ya da tavşan gibi gitsin.</p></div><span class="go">${icon('chevron')}</span></button>
     <div class="stat-strip">
       <div class="stat"><b>${st.savedSeconds >= 60 ? Math.round(st.savedSeconds / 60) + ' dk' : Math.round(st.savedSeconds) + ' sn'}</b><span>kesilen sessizlik</span></div>
       <div class="stat"><b>${st.trims}</b><span>kırpılan kayıt</span></div>

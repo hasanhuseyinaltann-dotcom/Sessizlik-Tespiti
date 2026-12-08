@@ -5,6 +5,7 @@ import { detect, trimSilence, StreamingVAD } from '../www/js/dsp/vad.js';
 import { render, VOICES } from '../www/js/dsp/effects.js';
 import { timeStretch, pitchShift } from '../www/js/dsp/stretch.js';
 import { encodeWav, decodeWav } from '../www/js/dsp/wav.js';
+import { LIVE_PRESETS } from '../www/js/call/live-voice.js';
 import { textSimilarity, guessPoints, voiceSimilarity } from '../www/js/dsp/similarity.js';
 
 const SR = 48000;
@@ -111,4 +112,9 @@ test('Ses benzerliği: aynı kayıt yüksek, gürültü düşük', () => {
   assert.ok(same >= 95, 'aynı: ' + same);
   const noise = Float32Array.from({ length: SR }, rand(9)).map((v) => v * 0.3);
   assert.ok(voiceSimilarity(x, SR, noise, SR) < same - 30);
+});
+
+test('Görüşmede her ses tipinin canlı karşılığı var', () => {
+  for (const v of VOICES) assert.ok(LIVE_PRESETS[v.id], v.id + ' canlı sürümü yok');
+  assert.ok(Math.abs(LIVE_PRESETS.tavsan.worklet.pitch - 2 ** (8 / 12)) < 1e-9);
 });

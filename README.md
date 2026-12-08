@@ -7,7 +7,7 @@ Ses kayıtlarındaki konuşma ve sessizlik bölümlerini otomatik olarak ayırt 
 | Klasör | İçerik |
 |---|---|
 | `python/` | VAD algoritması (enerji + sıfır geçiş oranı, adaptif çift eşik, bant geçiren filtre, son işleme), sessizlik kırpma, değerlendirme, deneyler ve testler |
-| `mobile/` | **Duraksız** mobil uygulaması (Capacitor ile Android/iOS): Sessizlik Kırpıcı, Tersine Tahmin oyunu, 15 ses tipli Ses Lab, canlı analiz, kayıt geçmişi |
+| `mobile/` | **Duraksız** mobil uygulaması (Capacitor ile Android/iOS): Sessizlik Kırpıcı, Tersine Tahmin oyunu, 15 ses tipli Ses Lab, ses efektli iki kişilik Sesli Görüşme, canlı analiz, kayıt geçmişi |
 | `docs/raporlar/` | Haftalık raporlar: `onceki/` 1-4. hafta ve gereksinim analizi, `docx/` 5-10. hafta (Word + PDF) |
 
 ## Sonuçlar
