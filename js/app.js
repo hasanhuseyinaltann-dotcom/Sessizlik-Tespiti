@@ -8,12 +8,14 @@ import * as game from './modules/game.js';
 import * as lab from './modules/lab.js';
 import * as library from './modules/library.js';
 import * as live from './modules/live.js';
+import * as call from './modules/call.js';
 
 const ROUTES = {
   home: { mod: home, label: 'Ana sayfa', icon: 'home', color: 'var(--ink)' },
   cut: { mod: trimmer, label: 'Kırpıcı', icon: 'cut', color: 'var(--cut)' },
   game: { mod: game, label: 'Oyun', icon: 'reverse', color: 'var(--game)' },
   lab: { mod: lab, label: 'Ses Lab', icon: 'lab', color: 'var(--lab)' },
+  call: { mod: call, label: 'Görüşme', icon: 'phone', color: 'var(--call)' },
   library: { mod: library, label: 'Kayıtlar', icon: 'library', color: 'var(--ink)' },
   live: { mod: live, label: 'Canlı', icon: 'live', color: 'var(--cut)', hidden: true, tab: 'home' },
 };
