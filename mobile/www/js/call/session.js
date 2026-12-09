@@ -27,10 +27,14 @@ export class CallSession extends EventTarget {
     this.dc = null;
     this.peerId = null;
     this.pending = [];
+    // PeerJS bulut sunucusu, içinde bağlantı türü ve numarası olmayan mesajları iletmiyor
+    this.cid = `mc_${Math.random().toString(36).slice(2, 12)}`;
     this.ended = false;
     this.signal.addEventListener('message', (e) => this._onSignal(e.detail));
     this.signal.addEventListener('close', () => { if (!this.pc && !this.ended) this._fail('Bağlantı sunucusuyla bağlantı koptu.'); });
   }
+
+  _sig(type, payload) { this.signal.send(type, this.peerId, { ...payload, type: 'media', connectionId: this.cid }); }
 
   _emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
@@ -60,7 +64,7 @@ export class CallSession extends EventTarget {
     this._setupDc(this.pc.createDataChannel('bilgi'));
     const offer = await this.pc.createOffer();
     await this.pc.setLocalDescription(offer);
-    this.signal.send('OFFER', this.peerId, { sdp: offer, kind: 'duraksiz' });
+    this._sig('OFFER', { sdp: offer, metadata: { app: 'duraksiz' } });
     this._joinTimer = setTimeout(() => {
       if (this.pc?.connectionState !== 'connected') this._fail('Odaya bağlanılamadı. Kodu kontrol et ya da ikiniz de aynı Wi-Fi ağını dene.');
     }, 25000);
@@ -70,7 +74,7 @@ export class CallSession extends EventTarget {
     const pc = new RTCPeerConnection({ iceServers: this.ice });
     this.pc = pc;
     for (const t of this.stream.getAudioTracks()) pc.addTrack(t, this.stream);
-    pc.onicecandidate = (e) => { if (e.candidate && this.peerId) this.signal.send('CANDIDATE', this.peerId, { candidate: e.candidate }); };
+    pc.onicecandidate = (e) => { if (e.candidate && this.peerId) this._sig('CANDIDATE', { candidate: e.candidate }); };
     pc.ontrack = (e) => this._emit('remote', e.streams[0] || new MediaStream([e.track]));
     pc.ondatachannel = (e) => this._setupDc(e.channel);
     pc.onconnectionstatechange = () => {
@@ -101,12 +105,13 @@ export class CallSession extends EventTarget {
       if (msg.type === 'OFFER' && this.role === 'host') {
         if (this.pc) return; // oda iki kişilik: üçüncü kişiyi kabul etme
         this.peerId = msg.src;
+        if (msg.payload?.connectionId) this.cid = msg.payload.connectionId;
         this._createPc();
         await this.pc.setRemoteDescription(msg.payload.sdp);
         await this._flush();
         const answer = await this.pc.createAnswer();
         await this.pc.setLocalDescription(answer);
-        this.signal.send('ANSWER', this.peerId, { sdp: answer });
+        this._sig('ANSWER', { sdp: answer });
         this._emit('peer-joined');
       } else if (msg.type === 'ANSWER' && this.role === 'guest' && msg.src === this.peerId) {
         await this.pc.setRemoteDescription(msg.payload.sdp);
@@ -143,7 +148,7 @@ export class CallSession extends EventTarget {
     clearTimeout(this._joinTimer);
     if (!byPeer) {
       this._send({ t: 'gorusmeyi-bitir' });
-      if (this.peerId) this.signal.send('LEAVE', this.peerId, {});
+      if (this.peerId) this._sig('LEAVE', {});
     }
     setTimeout(() => {
       try { this.pc?.close(); } catch { /* yok say */ }
