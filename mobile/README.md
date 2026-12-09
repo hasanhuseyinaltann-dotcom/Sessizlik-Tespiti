@@ -4,7 +4,7 @@ Ses kayıtlarındaki konuşma ve sessizlik bölümlerini ayırt eden VAD algorit
 
 ## Modlar
 
-- **Sessizlik Kırpıcı** — dosya seç / kaydet → konuşma ve sessizlik dalga formunda gösterilir → "Sessizliği kes" → dinle, orijinalle karşılaştır, WAV olarak paylaş. Kırpılmış kayda doğrudan **hız (0,5x-2x)**, **15 ses tipinden biri** ve tersten çalma uygulanabilir. Bölüm zamanları Audacity etiket dosyası olarak dışa aktarılır. Hassasiyet, en kısa duraksama, bırakılacak boşluk, filtre ve adaptif eşik ayarlanabilir.
+- **Sessizlik Kırpıcı** — dosya seç / kaydet → konuşma ve sessizlik dalga formunda gösterilir → "Sessizliği kes" → dinle, orijinalle karşılaştır, WAV olarak paylaş. Kırpılmış kayda doğrudan **hız (0,5x-2x)**, **15 ses tipinden biri** ve tersten çalma uygulanabilir. Bölüm zamanları Audacity etiket dosyası olarak dışa aktarılır. Hassasiyet, en kısa duraksama, bırakılacak boşluk, filtre, adaptif eşik ve **gürültülü ortam modu** (otomatik / her zaman / kapalı) ayarlanabilir; kayıt gürültülüyse mod kendiliğinden devreye girer.
 - **Tersine Tahmin** — 2-6 oyuncu. Anlatıcı en fazla 10 sn konuşur (konuşma bitince kayıt kendiliğinden durur), uygulama tersten çalar; tahminci taklit eder, taklidi ters çevrilir, kendi sesini düz duyup cümleyi tahmin eder. Gizli cümle yazılırsa tahmin otomatik puanlanır; taklidin benzerliği MFCC + DTW ile ölçülür.
 - **Ses Lab** — 15 ses tipi (Robot, Tavşan, Dev, Bebek, Uzaylı, Canavar, Hayalet, Mağara, Kanyon, Telefon, Eski Radyo, Su Altı, Koro, Megafon, Keçi), 0,5x-2x hız (perdeyi koruyarak ya da korumadan), tersten çalma.
 - **Sesli Görüşme** — iki kişi aynı anda bağlanıp konuşur. Biri "Oda aç" ile 6 haneli bir kod alır, diğeri bu kodla katılır. Her iki taraf seçtiği ses tipiyle (15 tipin canlı sürümü) konuşur; ses tipi görüşme sırasında değiştirilebilir ve karşı tarafa anında bildirilir. Ses WebRTC ile doğrudan iki telefon arasında, şifreli gider; kaydedilmez. Sessize alma ve "kendimi duy" seçenekleri vardır.
@@ -19,6 +19,8 @@ Tüm işlemler telefonda yapılır; internet gerekmez, kayıtlar hiçbir yere g�
 - Kendi sunucunu kullanmak istersen: `node server/signal.mjs` (ek paket gerekmez), sonra uygulamada Görüşme › Ayarlar › Bağlantı sunucusu alanına `ws://<bilgisayarın-ip>:9000/peerjs` yaz.
 - Wi-Fi ve çoğu ev ağında doğrudan bağlanır. Bazı mobil operatörlerde doğrudan bağlantı kurulamayabilir; o zaman ikiniz de Wi-Fi'a geçin ya da Ayarlar'dan bir TURN sunucusu ekleyin.
 - Canlı efektler `js/call/live-fx-worklet.js` (AudioWorklet: perde kaydırma, halka modülasyonu, vibrato, tremolo, bit azaltma) ve Web Audio düğümleriyle (filtre, yankı, distorsiyon, koro) yapılır. Hayalet sesindeki "ters yankı" canlı yapılamadığı için normal yankıyla yaklaşıklanır.
+
+**Uygulamayı kurmadan denemek:** https://hasanhuseyinaltann-dotcom.github.io/Sessizlik-Tespiti/ (Chrome'da açıp "Uygulamayı yükle" / "Ana ekrana ekle" denebilir).
 
 ## Kurulum
 
@@ -53,6 +55,7 @@ www/
   js/modules/               home, trimmer, game, lab, live, library
   js/dsp/                   saf JavaScript sinyal işleme (arayüze bağımlı değil)
     vad.js                  enerji + ZCR, adaptif çift eşik, son işleme, kırpma, akışlı VAD
+    spectral.js             gürültülü ortam modu: STFT, minimum istatistik, bant SNR, periyodiklik, lojistik regresyon
     filters.js              biquad filtreler, sıfır fazlı bant geçiren
     stretch.js              WSOLA zaman esnetme, perde kaydırma
     effects.js              15 ses tipi

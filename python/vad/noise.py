@@ -38,3 +38,24 @@ def add_noise(clean: np.ndarray, noise: np.ndarray, snr_db: float, speech_mask=N
     y = clean + k * noise[: len(clean)]
     m = float(np.max(np.abs(y)))
     return (y / m * 0.95 if m > 0.95 else y).astype(np.float32)
+
+
+def babble_noise(n: int, sources: list, rng: np.random.Generator, talkers: int = 6) -> np.ndarray:
+    """Kalabalık uğultusu: başka konuşmacıların kayıtları rastgele kaydırılıp üst üste eklenir."""
+    y = np.zeros(n, dtype=np.float64)
+    for _ in range(talkers):
+        s = sources[int(rng.integers(len(sources)))]
+        s = np.tile(s, int(np.ceil(n / len(s))) + 1)
+        off = int(rng.integers(len(s) - n))
+        y += s[off:off + n] / (np.std(s) + 1e-9)
+    return (y / (np.std(y) + 1e-9)).astype(np.float32)
+
+
+def varying_noise(n: int, sr: int, rng: np.random.Generator, swing_db: float = 18.0) -> np.ndarray:
+    """Şiddeti zamanla değişen pembe gürültü (yaklaşan/uzaklaşan trafik gibi)."""
+    base = pink_noise(n, rng)
+    t = np.arange(n) / sr
+    rate = rng.uniform(0.08, 0.15)
+    env_db = swing_db / 2 * np.sin(2 * np.pi * rate * t + rng.uniform(0, 6.28))
+    y = base * 10 ** (env_db / 20)
+    return (y / np.std(y)).astype(np.float32)

@@ -47,15 +47,37 @@ def speech_mask(it):
     return np.repeat(segments_to_labels(it["ref"], n, HOP), int(it["sr"] * HOP))[: len(it["x"])].astype(bool)
 
 
+def make_noisy(it, all_items, kind, snr, seed):
+    """Kayda istenen türde ve SNR'de gürültü ekler. kind=None ise kaydı olduğu gibi verir."""
+    x, sr = it["x"], it["sr"]
+    if not kind:
+        return x
+    rng = np.random.default_rng(seed)
+    if kind == "beyaz":
+        nz = N.white_noise(len(x), rng)
+    elif kind == "pembe":
+        nz = N.pink_noise(len(x), rng)
+    elif kind == "ugultu":
+        nz = N.hum_noise(len(x), sr, rng)
+    elif kind == "degisken":
+        nz = N.varying_noise(len(x), sr, rng)
+    elif kind == "kalabalik":
+        speaker = it["name"].split("_")[-1]
+        others = [o["x"] for o in all_items if o["name"].split("_")[-1] != speaker]
+        nz = N.babble_noise(len(x), others, rng)
+    else:
+        raise ValueError(kind)
+    return N.add_noise(x, nz, snr, speech_mask(it))
+
+
+ALL_ITEMS: list = []
+
+
 def run(items, cfg: VADConfig, noise_kind=None, snr=None, seed=0):
     tp = fp = fn = tn = 0
     for k, it in enumerate(items):
-        x, sr = it["x"], it["sr"]
-        if noise_kind:
-            rng = np.random.default_rng(seed + k)
-            n = {"beyaz": N.white_noise, "pembe": N.pink_noise}.get(noise_kind)
-            nz = n(len(x), rng) if n else N.hum_noise(len(x), sr, rng)
-            x = N.add_noise(x, nz, snr, speech_mask(it))
+        sr = it["sr"]
+        x = make_noisy(it, ALL_ITEMS or items, noise_kind, snr, seed + k)
         res = detect(x, sr, cfg)
         nfr = int(np.ceil(len(x) / sr / HOP))
         c = confusion(segments_to_labels(it["ref"], nfr, HOP), segments_to_labels(res.segments, nfr, HOP))
@@ -71,10 +93,12 @@ def row(sc, **kw):
 def main(data: Path, out: Path):
     out.mkdir(parents=True, exist_ok=True)
     items = load_set(data)
+    ALL_ITEMS[:] = items
     dev, test = items[:12], items[12:]
     print(f"{len(items)} kayıt (geliştirme {len(dev)}, test {len(test)})")
-    base = VADConfig()
-    fixed = replace(base, adaptive=False, bandpass=False)
+    base = VADConfig()  # gürültülü ortam modu otomatik
+    classic = replace(base, noise_mode="kapali")
+    fixed = replace(classic, adaptive=False, bandpass=False)
     summary = {}
 
     # --- Hafta 4: sabit eşik taraması (son işleme yok) --------------------------------
@@ -137,8 +161,8 @@ def main(data: Path, out: Path):
     # --- Hafta 6: gürültü testleri: sabit vs adaptif, filtre --------------------------------
     configs = {
         "Sabit eşik": fx,
-        "Adaptif eşik": replace(base, bandpass=False),
-        "Adaptif + filtre": base,
+        "Adaptif eşik": replace(classic, bandpass=False),
+        "Adaptif + filtre": classic,
     }
     rows = []
     for name, cfg in configs.items():
@@ -170,6 +194,39 @@ def main(data: Path, out: Path):
     fig.tight_layout()
     fig.savefig(out / "h6_gurultu_f1.png", dpi=160)
     plt.close(fig)
+
+    # --- Gürültülü ortam modu: zor gürültüler (kalabalık, şiddeti değişen) -----------------
+    rows = []
+    hard = [("temiz", None)] + [(k, s) for k in ("beyaz", "pembe", "ugultu", "degisken", "kalabalik") for s in (10, 5, 0)]
+    methods = {"Klasik (adaptif + filtre)": classic, "Yalnızca yeni model": replace(base, noise_mode="acik"),
+               "Otomatik geçiş (son sistem)": base}
+    for kind, snr in hard:
+        for name, cfg in methods.items():
+            sc = run(test, cfg, None if kind == "temiz" else kind, snr, seed=1000)
+            rows.append(row(sc, gurultu=kind, snr_db="temiz" if snr is None else snr, yontem=name))
+    gdf = pd.DataFrame(rows)
+    gdf.to_csv(out / "h10_gurultulu_ortam.csv", index=False)
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.1), sharey=True)
+    colors = {"Klasik (adaptif + filtre)": GRAY, "Yalnızca yeni model": ORANGE, "Otomatik geçiş (son sistem)": BLUE}
+    for ax, kind, title in zip(axes, ("degisken", "kalabalik", "beyaz"),
+                               ("Şiddeti değişen gürültü", "Kalabalık uğultusu", "Beyaz gürültü")):
+        for name in methods:
+            ys = [float(gdf[(gdf.yontem == name) & (gdf.gurultu == "temiz")].f1.iloc[0])]
+            ys += [float(gdf[(gdf.yontem == name) & (gdf.gurultu == kind) & (gdf.snr_db.astype(str) == str(s))].f1.iloc[0])
+                   for s in (10, 5, 0)]
+            ax.plot(range(4), ys, "o-", ms=4, color=colors[name], label=name)
+        ax.set_xticks(range(4), ["Temiz", "10", "5", "0"])
+        ax.set_xlabel("SNR (dB)")
+        ax.set_title(title, loc="left", fontsize=10)
+        ax.set_ylim(0, 1.02)
+    axes[0].set_ylabel("F1 skoru")
+    axes[0].legend(frameon=False, fontsize=7.5, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(out / "h10_gurultulu_ortam.png", dpi=160)
+    plt.close(fig)
+    summary["gurultulu_ortam_f1"] = {f"{k}{'' if s is None else ' ' + str(s) + ' dB'}": {
+        name: round(float(gdf[(gdf.yontem == name) & (gdf.gurultu == k) & (gdf.snr_db.astype(str) == ("temiz" if s is None else str(s)))].f1.iloc[0]), 3)
+        for name in methods} for k, s in hard}
 
     # --- Final: test kümesinde son sistem + kırpma kazancı ----------------------------------
     final = run(test, base)

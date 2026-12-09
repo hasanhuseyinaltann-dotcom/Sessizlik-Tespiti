@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
+from . import denoise as D
 from . import features as F
 from . import postprocess as P
 from . import preprocess as pre
@@ -38,6 +39,10 @@ class VADConfig:
     zcr_threshold_hz: float = 2500.0     # saniyedeki sıfır geçişi (örnekleme hızından bağımsız)
     zcr_extend_ms: float = 200.0         # ZCR ile kenar genişletme sınırı
     use_zcr: bool = True
+    # gürültülü ortam modu: "otomatik" | "kapali" | "acik"
+    noise_mode: str = "otomatik"
+    robust_switch_ratio: float = 0.6     # klasik yöntem kaydın bu kadarından fazlasını konuşma derse geç
+    robust_threshold: float = 0.65       # konuşma olasılığı eşiği (düşük eşik = bu - 0.2)
     # ön işleme
     bandpass: bool = True
     # son işleme
@@ -131,6 +136,22 @@ def classify_frames(e_db: np.ndarray, zcr_hz: np.ndarray, th: dict, cfg: VADConf
     return labels
 
 
+def classify_probability(prob: np.ndarray, threshold: float) -> np.ndarray:
+    """Olasılık için çift eşik: düşük eşiği aşan bölgeler, içinde yüksek eşiği aşan an varsa konuşma."""
+    strong, weak = prob > threshold, prob > threshold - 0.2
+    labels = np.zeros(len(prob), dtype=np.int8)
+    for a, b in _runs(weak):
+        if strong[a:b].any():
+            labels[a:b] = 1
+    return labels
+
+
+def _segments(raw: np.ndarray, hop_s: float, duration: float, cfg: VADConfig) -> list:
+    if cfg.postprocess:
+        return P.postprocess(raw, hop_s, duration, cfg.min_silence_ms, cfg.min_speech_ms, cfg.pad_ms)
+    return [(round(s, 4), round(min(e, duration), 4)) for s, e in P.labels_to_segments(raw, hop_s)]
+
+
 def detect(x: np.ndarray, sr: int, cfg: VADConfig | None = None) -> VADResult:
     """Ses sinyalinde konuşma bölütlerini tespit eder."""
     cfg = cfg or VADConfig()
@@ -147,11 +168,17 @@ def detect(x: np.ndarray, sr: int, cfg: VADConfig | None = None) -> VADResult:
     duration = len(x) / sr
     th = compute_thresholds(e_db, zcr_hz, cfg)
     raw = classify_frames(e_db, zcr_hz, th, cfg, hop_s)
-    if cfg.postprocess:
-        segs = P.postprocess(raw, hop_s, duration, cfg.min_silence_ms, cfg.min_speech_ms,
-                             cfg.pad_ms)
-    else:
-        segs = [(round(s, 4), round(min(e, duration), 4)) for s, e in P.labels_to_segments(raw, hop_s)]
+    segs = _segments(raw, hop_s, duration, cfg)
+    th["yontem"] = "klasik"
+    if cfg.noise_mode != "kapali":
+        ratio = sum(e - s for s, e in segs) / duration if duration else 0.0
+        # Gürültü konuşmayla aynı seviyeye çıktığında klasik eşik kaydın neredeyse tamamını
+        # konuşma sayar; o zaman enerji + bant SNR + periyodikliği birleştiren model devreye girer.
+        if cfg.noise_mode == "acik" or ratio > cfg.robust_switch_ratio:
+            prob = D.speech_probability(D.robust_features(x, sr, cfg.frame_ms, cfg.hop_ms))
+            raw = classify_probability(prob, cfg.robust_threshold)
+            segs = _segments(raw, hop_s, duration, cfg)
+            th["yontem"] = "gurultulu"
     labels = P.segments_to_labels(segs, len(e_db), hop_s)
     return VADResult(sr=sr, duration=duration, hop_s=hop_s, times=F.frame_times(len(e_db), hop, sr),
                      energy_db=e_db, zcr=zcr, raw_labels=raw, labels=labels, segments=segs,

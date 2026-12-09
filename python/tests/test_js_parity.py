@@ -42,3 +42,32 @@ def test_segments_agree_with_filter(wav):
     js = run_js(wav, {})
     agreement = evaluate(py.segments, [tuple(s) for s in js["segments"]], py.duration)
     assert agreement.f1 > 0.98
+
+
+def _noisy_wav(tmp_path, wav, kind, sr_out=None):
+    """Test kaydına zor gürültü ekleyip (istenirse 48 kHz'e çevirip) geçici WAV olarak yazar."""
+    sys.path.insert(0, str(ROOT / "python" / "experiments"))
+    from run_experiments import load_set, make_noisy  # noqa: E402
+    from vad.audio_io import resample, save_wav  # noqa: E402
+    items = load_set(wav.parent)
+    it = next(i for i in items if i["name"] == wav.stem)
+    x = make_noisy(it, items, kind, 5, seed=7)
+    sr = it["sr"]
+    if sr_out:
+        x, sr = resample(x, sr, sr_out), sr_out
+    path = tmp_path / f"{wav.stem}_{kind}_{sr}.wav"
+    save_wav(path, x, sr)
+    return path
+
+
+@pytest.mark.parametrize("kind,sr_out", [("degisken", None), ("kalabalik", None), ("degisken", 48000)])
+def test_noisy_mode_agrees(tmp_path, kind, sr_out):
+    path = _noisy_wav(tmp_path, DATA[0], kind, sr_out)
+    x, sr = load_audio(path)
+    for opts, cfg in (({"noiseMode": "acik", "bandpass": False}, VADConfig(noise_mode="acik", bandpass=False)),
+                      ({}, VADConfig())):
+        py = detect(x, sr, cfg)
+        js = run_js(path, opts)
+        assert js["thresholds"]["yontem"] == py.thresholds["yontem"]
+        agreement = evaluate(py.segments, [tuple(s) for s in js["segments"]], py.duration)
+        assert agreement.f1 > 0.97, (opts, agreement.f1)

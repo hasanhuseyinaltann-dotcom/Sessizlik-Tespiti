@@ -82,3 +82,34 @@ def test_trim_removes_silence():
 def test_scores():
     s = scores_from_counts(8, 2, 2, 8)
     assert abs(s.precision - 0.8) < 1e-9 and abs(s.recall - 0.8) < 1e-9 and abs(s.accuracy - 0.8) < 1e-9
+
+
+def test_noisy_mode_switches_on_varying_noise():
+    """Şiddeti değişen gürültüde klasik eşik bozulur; otomatik mod yeni modele geçip daha iyi sonuç verir."""
+    from vad import noise as N
+
+    rng = np.random.default_rng(3)
+    parts, ref, t = [], [], 0.0
+    for k in range(10):
+        sil = np.zeros(int(SR * rng.uniform(0.5, 1.2)), np.float32)
+        tt = np.arange(int(SR * rng.uniform(0.3, 0.7))) / SR
+        f0 = rng.uniform(110, 220)
+        voiced = sum(np.sin(2 * np.pi * f0 * h * tt) / h for h in range(1, 8)) * 0.3 * np.hanning(len(tt))
+        parts += [sil, voiced.astype(np.float32)]
+        t += len(sil) / SR
+        ref.append((t, t + len(tt) / SR))
+        t += len(tt) / SR
+    x = np.concatenate(parts + [np.zeros(SR // 2, np.float32)])
+    mask = np.zeros(len(x), bool)
+    for s, e in ref:
+        mask[int(s * SR):int(e * SR)] = True
+    xn = N.add_noise(x, N.varying_noise(len(x), SR, rng), 3, mask)
+    old = detect(xn, SR, VADConfig(noise_mode="kapali"))
+    new = detect(xn, SR, VADConfig())
+    assert new.thresholds["yontem"] == "gurultulu"
+    assert evaluate(ref, new.segments, new.duration).f1 > evaluate(ref, old.segments, old.duration).f1 + 0.1
+
+
+def test_clean_recording_keeps_classic_method():
+    x, _ = tone_with_gaps()
+    assert detect(x, SR).thresholds["yontem"] == "klasik"

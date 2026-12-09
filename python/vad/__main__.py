@@ -44,7 +44,7 @@ def main(argv=None):
     res = detect(x, sr, cfg)
     out = {"dosya": a.audio, "sure_s": round(res.duration, 3),
            "konusma_s": round(res.speech_duration, 3), "konusma_orani": round(res.speech_ratio, 3),
-           "esikler": {k: round(v, 2) for k, v in res.thresholds.items()},
+           "esikler": {k: (round(v, 2) if isinstance(v, float) else v) for k, v in res.thresholds.items()},
            "bolutler": [{"baslangic": s, "bitis": e} for s, e in res.segments]}
     if a.ref:
         ref = read_labels(a.ref)

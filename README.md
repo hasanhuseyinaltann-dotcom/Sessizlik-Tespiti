@@ -6,7 +6,7 @@ Ses kayıtlarındaki konuşma ve sessizlik bölümlerini otomatik olarak ayırt 
 
 | Klasör | İçerik |
 |---|---|
-| `python/` | VAD algoritması (enerji + sıfır geçiş oranı, adaptif çift eşik, bant geçiren filtre, son işleme), sessizlik kırpma, değerlendirme, deneyler ve testler |
+| `python/` | VAD algoritması (enerji + sıfır geçiş oranı, adaptif çift eşik, bant geçiren filtre, gürültülü ortam modu, son işleme), sessizlik kırpma, değerlendirme, deneyler ve testler |
 | `mobile/` | **Duraksız** mobil uygulaması (Capacitor ile Android/iOS): Sessizlik Kırpıcı, Tersine Tahmin oyunu, 15 ses tipli Ses Lab, ses efektli iki kişilik Sesli Görüşme, canlı analiz, kayıt geçmişi |
 | `docs/raporlar/` | Haftalık raporlar: `onceki/` 1-4. hafta ve gereksinim analizi, `docx/` 5-10. hafta (Word + PDF) |
 
@@ -21,6 +21,24 @@ Ses kayıtlarındaki konuşma ve sessizlik bölümlerini otomatik olarak ayırt 
 
 - Gürültülü kayıtlarda sabit eşiğin F1 skoru 0,47-0,56'ya düşerken önerilen yöntem 20 dB SNR'de 0,90-0,91, 0 dB SNR'de 0,72-0,84 aralığında kalır.
 - Sessizlik kırpma, test kayıtlarının süresini ortalama **%57** kısaltır.
+
+### Gürültülü ortam modu
+
+Klasik enerji eşiği, gürültü kayıt boyunca değiştiğinde (trafik, klima, araç içi) ya da kalabalık bir ortamda kaydın neredeyse tamamını "konuşma" sayar. Bu durumda sistem kendiliğinden **gürültülü ortam moduna** geçer: her frekans bandında gürültü zamanla izlenir (minimum istatistik), çerçevenin enerjisi, konuşma bandındaki sinyal-gürültü oranı ve sesin periyodikliği (sesli harflerdeki titreşim düzeni) küçük bir lojistik regresyon modeliyle birleştirilir. Model yalnızca geliştirme kayıtlarıyla eğitilmiştir (`python/experiments/train_robust.py`); aşağıdaki sonuçlar test kayıtlarındandır (F1):
+
+| Ortam | Önceki yöntem | Gürültülü ortam modu ile |
+|---|---|---|
+| Temiz kayıt | 0,91 | 0,91 |
+| Beyaz gürültü, 0 dB | 0,74 | 0,74 |
+| Şebeke uğultusu, 0 dB | 0,84 | 0,84 |
+| Şiddeti değişen gürültü, 10 dB | 0,56 | 0,83 |
+| Şiddeti değişen gürültü, 5 dB | 0,54 | 0,80 |
+| Şiddeti değişen gürültü, 0 dB | 0,53 | 0,75 |
+| Kalabalık uğultusu, 10 dB | 0,51 | 0,64 |
+| Kalabalık uğultusu, 5 dB | 0,50 | 0,57 |
+| Kalabalık uğultusu, 0 dB | 0,50 | 0,48 |
+
+Temiz ve durağan gürültülü kayıtlarda klasik yöntem kullanılmaya devam eder, sonuçlar değişmez. Kalabalık konuşmacıyla aynı yükseklikteyse (0 dB) her iki yöntem de ayırt edemez; bu, sinyal özniteliklerine dayalı yöntemlerin bilinen sınırıdır.
 
 Tüm tablo ve grafikler `python/results/` klasöründedir.
 

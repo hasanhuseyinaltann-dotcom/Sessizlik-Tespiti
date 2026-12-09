@@ -1,0 +1,49 @@
+gurultu,snr_db,yontem,tp,fp,fn,tn,accuracy,precision,recall,f1
+temiz,temiz,Klasik (adaptif + filtre),10919,1791,356,23169,0.9407,0.8591,0.9684,0.9105
+temiz,temiz,Yalnızca yeni model,10981,3452,294,21508,0.8966,0.7608,0.9739,0.8543
+temiz,temiz,Otomatik geçiş (son sistem),10919,1791,356,23169,0.9407,0.8591,0.9684,0.9105
+beyaz,10,Klasik (adaptif + filtre),9079,712,2196,24248,0.9197,0.9273,0.8052,0.862
+beyaz,10,Yalnızca yeni model,9479,1572,1796,23388,0.9071,0.8578,0.8407,0.8491
+beyaz,10,Otomatik geçiş (son sistem),9079,712,2196,24248,0.9197,0.9273,0.8052,0.862
+beyaz,5,Klasik (adaptif + filtre),8466,566,2809,24394,0.9069,0.9373,0.7509,0.8338
+beyaz,5,Yalnızca yeni model,8878,1868,2397,23092,0.8823,0.8262,0.7874,0.8063
+beyaz,5,Otomatik geçiş (son sistem),8466,566,2809,24394,0.9069,0.9373,0.7509,0.8338
+beyaz,0,Klasik (adaptif + filtre),6751,314,4524,24646,0.8665,0.9556,0.5988,0.7362
+beyaz,0,Yalnızca yeni model,8188,2659,3087,22301,0.8414,0.7549,0.7262,0.7403
+beyaz,0,Otomatik geçiş (son sistem),6751,314,4524,24646,0.8665,0.9556,0.5988,0.7362
+pembe,10,Klasik (adaptif + filtre),9633,982,1642,23978,0.9276,0.9075,0.8544,0.8801
+pembe,10,Yalnızca yeni model,9923,1823,1352,23137,0.9124,0.8448,0.8801,0.8621
+pembe,10,Otomatik geçiş (son sistem),9633,982,1642,23978,0.9276,0.9075,0.8544,0.8801
+pembe,5,Klasik (adaptif + filtre),9178,883,2097,24077,0.9178,0.9122,0.814,0.8603
+pembe,5,Yalnızca yeni model,9449,1904,1826,23056,0.8971,0.8323,0.838,0.8352
+pembe,5,Otomatik geçiş (son sistem),9178,883,2097,24077,0.9178,0.9122,0.814,0.8603
+pembe,0,Klasik (adaptif + filtre),8553,851,2722,24109,0.9014,0.9095,0.7586,0.8272
+pembe,0,Yalnızca yeni model,8855,2222,2420,22738,0.8719,0.7994,0.7854,0.7923
+pembe,0,Otomatik geçiş (son sistem),8553,851,2722,24109,0.9014,0.9095,0.7586,0.8272
+ugultu,10,Klasik (adaptif + filtre),9891,1019,1384,23941,0.9337,0.9066,0.8773,0.8917
+ugultu,10,Yalnızca yeni model,10268,2467,1007,22493,0.9041,0.8063,0.9107,0.8553
+ugultu,10,Otomatik geçiş (son sistem),9891,1019,1384,23941,0.9337,0.9066,0.8773,0.8917
+ugultu,5,Klasik (adaptif + filtre),9325,771,1950,24189,0.9249,0.9236,0.8271,0.8727
+ugultu,5,Yalnızca yeni model,9959,2087,1316,22873,0.9061,0.8267,0.8833,0.8541
+ugultu,5,Otomatik geçiş (son sistem),9325,771,1950,24189,0.9249,0.9236,0.8271,0.8727
+ugultu,0,Klasik (adaptif + filtre),8643,549,2632,24411,0.9122,0.9403,0.7666,0.8446
+ugultu,0,Yalnızca yeni model,9352,1695,1923,23265,0.9002,0.8466,0.8294,0.8379
+ugultu,0,Otomatik geçiş (son sistem),8643,549,2632,24411,0.9122,0.9403,0.7666,0.8446
+degisken,10,Klasik (adaptif + filtre),11011,17062,264,7898,0.5218,0.3922,0.9766,0.5597
+degisken,10,Yalnızca yeni model,9775,2450,1500,22510,0.891,0.7996,0.867,0.8319
+degisken,10,Otomatik geçiş (son sistem),9775,2450,1500,22510,0.891,0.7996,0.867,0.8319
+degisken,5,Klasik (adaptif + filtre),10866,18008,409,6952,0.4917,0.3763,0.9637,0.5413
+degisken,5,Yalnızca yeni model,9373,2754,1902,22206,0.8715,0.7729,0.8313,0.801
+degisken,5,Otomatik geçiş (son sistem),9373,2754,1902,22206,0.8715,0.7729,0.8313,0.801
+degisken,0,Klasik (adaptif + filtre),10759,18554,516,6406,0.4737,0.367,0.9542,0.5302
+degisken,0,Yalnızca yeni model,8852,3524,2423,21436,0.8359,0.7153,0.7851,0.7486
+degisken,0,Otomatik geçiş (son sistem),8852,3524,2423,21436,0.8359,0.7153,0.7851,0.7486
+kalabalik,10,Klasik (adaptif + filtre),11226,21780,49,3180,0.3976,0.3401,0.9957,0.507
+kalabalik,10,Yalnızca yeni model,8298,6338,2977,18622,0.7429,0.567,0.736,0.6405
+kalabalik,10,Otomatik geçiş (son sistem),8298,6338,2977,18622,0.7429,0.567,0.736,0.6405
+kalabalik,5,Klasik (adaptif + filtre),11228,22250,47,2710,0.3847,0.3354,0.9958,0.5018
+kalabalik,5,Yalnızca yeni model,7262,7020,4013,17940,0.6955,0.5085,0.6441,0.5683
+kalabalik,5,Otomatik geçiş (son sistem),7262,7020,4013,17940,0.6955,0.5085,0.6441,0.5683
+kalabalik,0,Klasik (adaptif + filtre),11221,22512,54,2448,0.3772,0.3326,0.9952,0.4986
+kalabalik,0,Yalnızca yeni model,5923,7628,5352,17332,0.6418,0.4371,0.5253,0.4772
+kalabalik,0,Otomatik geçiş (son sistem),5923,7628,5352,17332,0.6418,0.4371,0.5253,0.4772

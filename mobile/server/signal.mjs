@@ -71,6 +71,8 @@ server.on('upgrade', (req, sock) => {
     let msg;
     try { msg = JSON.parse(text); } catch { return; }
     if (msg.type === 'HEARTBEAT' || !msg.dst) return;
+    // PeerJS bulut sunucusu gibi: bağlantı türü ve numarası olmayan mesajları iletme
+    if (['OFFER', 'ANSWER', 'CANDIDATE'].includes(msg.type) && !(msg.payload?.type && msg.payload?.connectionId)) return;
     const dst = clients.get(msg.dst);
     if (dst) send(dst, { type: msg.type, src: id, dst: msg.dst, payload: msg.payload });
     else if (msg.type === 'OFFER') send(sock, { type: 'EXPIRE', src: msg.dst, dst: id });

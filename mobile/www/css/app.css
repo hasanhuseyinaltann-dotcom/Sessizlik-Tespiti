@@ -374,3 +374,7 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 32px; }
 .call-btn[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 .call-btn.end { background: var(--danger); color: #fff; }
 .call-btn.end svg { transform: rotate(135deg); }
+
+.noise-note { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--accent-soft); color: var(--ink); font-size: 13.5px; line-height: 1.4; }
+.noise-note svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--accent); }

@@ -5,6 +5,88 @@
     "son_isleme_yok": 140,
     "son_isleme_var": 131
   },
+  "gurultulu_ortam_f1": {
+    "temiz": {
+      "Klasik (adaptif + filtre)": 0.91,
+      "Yalnızca yeni model": 0.854,
+      "Otomatik geçiş (son sistem)": 0.91
+    },
+    "beyaz 10 dB": {
+      "Klasik (adaptif + filtre)": 0.862,
+      "Yalnızca yeni model": 0.849,
+      "Otomatik geçiş (son sistem)": 0.862
+    },
+    "beyaz 5 dB": {
+      "Klasik (adaptif + filtre)": 0.834,
+      "Yalnızca yeni model": 0.806,
+      "Otomatik geçiş (son sistem)": 0.834
+    },
+    "beyaz 0 dB": {
+      "Klasik (adaptif + filtre)": 0.736,
+      "Yalnızca yeni model": 0.74,
+      "Otomatik geçiş (son sistem)": 0.736
+    },
+    "pembe 10 dB": {
+      "Klasik (adaptif + filtre)": 0.88,
+      "Yalnızca yeni model": 0.862,
+      "Otomatik geçiş (son sistem)": 0.88
+    },
+    "pembe 5 dB": {
+      "Klasik (adaptif + filtre)": 0.86,
+      "Yalnızca yeni model": 0.835,
+      "Otomatik geçiş (son sistem)": 0.86
+    },
+    "pembe 0 dB": {
+      "Klasik (adaptif + filtre)": 0.827,
+      "Yalnızca yeni model": 0.792,
+      "Otomatik geçiş (son sistem)": 0.827
+    },
+    "ugultu 10 dB": {
+      "Klasik (adaptif + filtre)": 0.892,
+      "Yalnızca yeni model": 0.855,
+      "Otomatik geçiş (son sistem)": 0.892
+    },
+    "ugultu 5 dB": {
+      "Klasik (adaptif + filtre)": 0.873,
+      "Yalnızca yeni model": 0.854,
+      "Otomatik geçiş (son sistem)": 0.873
+    },
+    "ugultu 0 dB": {
+      "Klasik (adaptif + filtre)": 0.845,
+      "Yalnızca yeni model": 0.838,
+      "Otomatik geçiş (son sistem)": 0.845
+    },
+    "degisken 10 dB": {
+      "Klasik (adaptif + filtre)": 0.56,
+      "Yalnızca yeni model": 0.832,
+      "Otomatik geçiş (son sistem)": 0.832
+    },
+    "degisken 5 dB": {
+      "Klasik (adaptif + filtre)": 0.541,
+      "Yalnızca yeni model": 0.801,
+      "Otomatik geçiş (son sistem)": 0.801
+    },
+    "degisken 0 dB": {
+      "Klasik (adaptif + filtre)": 0.53,
+      "Yalnızca yeni model": 0.749,
+      "Otomatik geçiş (son sistem)": 0.749
+    },
+    "kalabalik 10 dB": {
+      "Klasik (adaptif + filtre)": 0.507,
+      "Yalnızca yeni model": 0.64,
+      "Otomatik geçiş (son sistem)": 0.64
+    },
+    "kalabalik 5 dB": {
+      "Klasik (adaptif + filtre)": 0.502,
+      "Yalnızca yeni model": 0.568,
+      "Otomatik geçiş (son sistem)": 0.568
+    },
+    "kalabalik 0 dB": {
+      "Klasik (adaptif + filtre)": 0.499,
+      "Yalnızca yeni model": 0.477,
+      "Otomatik geçiş (son sistem)": 0.477
+    }
+  },
   "final_test": {
     "tp": 10919,
     "fp": 1791,

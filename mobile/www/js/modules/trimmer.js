@@ -17,7 +17,12 @@ const SENS = {
   orta: { label: 'Orta', marginRatio: 0.2, minMarginDb: 3, hint: 'Çoğu kayıt için önerilen' },
   yuksek: { label: 'Yüksek', marginRatio: 0.12, minMarginDb: 2, hint: 'Fısıltı ve uzak sesleri de tutar' },
 };
-const DEFAULTS = { sens: 'orta', minSilenceMs: 300, keepPauseMs: 150, bandpass: true, adaptive: true };
+const DEFAULTS = { sens: 'orta', minSilenceMs: 300, keepPauseMs: 150, bandpass: true, adaptive: true, noiseMode: 'otomatik' };
+const NOISE_MODES = {
+  otomatik: { label: 'Otomatik', hint: 'Kayıt gürültülüyse gürültüye dayanıklı yöntem kendiliğinden devreye girer' },
+  acik: { label: 'Her zaman', hint: 'Kafe, sokak, araç içi gibi ortamlardaki kayıtlar için' },
+  kapali: { label: 'Kapalı', hint: 'Yalnızca klasik enerji + sıfır geçiş yöntemi' },
+};
 
 export function mount(root, { incoming, go } = {}) {
   root.dataset.mode = 'cut';
@@ -42,7 +47,7 @@ export function mount(root, { incoming, go } = {}) {
 
   function options() {
     const s = SENS[settings.sens];
-    return { marginRatio: s.marginRatio, minMarginDb: s.minMarginDb, minSilenceMs: settings.minSilenceMs,
+    return { noiseMode: settings.noiseMode || 'otomatik', marginRatio: s.marginRatio, minMarginDb: s.minMarginDb, minSilenceMs: settings.minSilenceMs,
       bandpass: settings.bandpass, adaptive: settings.adaptive, padMs: 40 };
   }
 
@@ -130,7 +135,8 @@ export function mount(root, { incoming, go } = {}) {
           <div><b id="d1">${fmtTime(a.duration)}</b><span>Orijinal</span></div>
           <div><b id="d2">${fmtTime(a.duration - est)}</b><span>Kırpılmış</span></div>
           <div><b>${a.segments.length}</b><span>Konuşma bölümü</span></div>
-        </div>` : '<div class="empty">Bu kayıtta konuşma bulunamadı. Ayarlardan hassasiyeti yükseltip tekrar dene.</div>'}
+        </div>
+        ${a.thresholds?.yontem === 'gurultulu' ? `<p class="noise-note">${icon('wave')}<span>Kayıt gürültülü olduğu için <b>gürültülü ortam modu</b> kullanıldı: karar enerjinin yanında sesin frekans dağılımına ve titreşim düzenine göre verildi.</span></p>` : ''}` : '<div class="empty">Bu kayıtta konuşma bulunamadı. Ayarlardan hassasiyeti yükseltip tekrar dene.</div>'}
       </div>
       <div class="panel stack" id="actions">
         <div class="player-bar">
@@ -328,6 +334,9 @@ export function mount(root, { incoming, go } = {}) {
         <input type="range" id="minsil" min="100" max="1000" step="50" value="${settings.minSilenceMs}"></label>
       <label class="slider"><div class="row"><span>Bölümler arasında bırakılacak boşluk</span><output id="o2">${settings.keepPauseMs} ms</output></div>
         <input type="range" id="keep" min="0" max="500" step="10" value="${settings.keepPauseMs}"></label>
+      <div><div class="small muted" style="margin-bottom:8px">Gürültülü ortam modu</div>
+        <div class="chips" id="noise">${Object.entries(NOISE_MODES).map(([k, v]) => `<button class="chip" data-k="${k}" aria-pressed="${(settings.noiseMode || 'otomatik') === k}">${v.label}</button>`).join('')}</div>
+        <div class="small muted" id="noise-hint" style="margin-top:6px">${NOISE_MODES[settings.noiseMode || 'otomatik'].hint}</div></div>
       <label class="switch"><span class="label"><b>Gürültü filtresi</b><span>Uğultu ve hışırtıyı analizden önce süzer</span></span><input type="checkbox" id="bp" ${settings.bandpass ? 'checked' : ''}></label>
       <label class="switch"><span class="label"><b>Adaptif eşik</b><span>Eşiği her kaydın gürültü düzeyine göre ayarlar</span></span><input type="checkbox" id="ad" ${settings.adaptive ? 'checked' : ''}></label>
       <button class="btn block" id="apply">Uygula ve yeniden analiz et</button>
@@ -342,6 +351,11 @@ export function mount(root, { incoming, go } = {}) {
     content.querySelector('#keep').oninput = (e) => { draft.keepPauseMs = +e.target.value; content.querySelector('#o2').textContent = `${e.target.value} ms`; };
     content.querySelector('#bp').onchange = (e) => (draft.bandpass = e.target.checked);
     content.querySelector('#ad').onchange = (e) => (draft.adaptive = e.target.checked);
+    content.querySelectorAll('#noise .chip').forEach((c) => (c.onclick = () => {
+      draft.noiseMode = c.dataset.k;
+      content.querySelectorAll('#noise .chip').forEach((x) => x.setAttribute('aria-pressed', x === c));
+      content.querySelector('#noise-hint').textContent = NOISE_MODES[draft.noiseMode].hint;
+    }));
     const p = sheet('Kırpma ayarları', content, { mode: 'cut' });
     const s = content.closest('.sheet');
     content.querySelector('#apply').onclick = () => { settings = draft; setPref('trim', settings); s.close(true); };

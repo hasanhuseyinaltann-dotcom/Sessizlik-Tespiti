@@ -2,6 +2,7 @@
 // Kısa zamanlı enerji (RMS, dB) + sıfır geçiş oranı, adaptif çift eşik,
 // ZCR ile sürtünmeli ünsüz yakalama ve son işleme.
 import { speechBandpass } from './filters.js';
+import { robustFeatures, speechProbability } from './spectral.js';
 
 export const DEFAULT_CONFIG = Object.freeze({
   frameMs: 25,
@@ -17,6 +18,10 @@ export const DEFAULT_CONFIG = Object.freeze({
   zcrThresholdHz: 2500,
   zcrExtendMs: 200,
   useZcr: true,
+  // gürültülü ortam modu: 'otomatik' | 'kapali' | 'acik'
+  noiseMode: 'otomatik',
+  robustSwitchRatio: 0.6,
+  robustThreshold: 0.65,
   bandpass: true,
   postprocess: true,
   minSilenceMs: 200,
@@ -90,6 +95,19 @@ export function computeThresholds(energyDb, zcrHz, cfg) {
     zth = Math.max(cfg.zcrThresholdHz, m + 2 * sd);
   }
   return { noiseFloorDb: floor, tHighDb, tLowDb, tZcrFloorDb: floor + 3, zcrThresholdHz: zth };
+}
+
+/** Olasılık için çift eşik (classifier.classify_probability). */
+export function classifyProbability(prob, threshold) {
+  const n = prob.length;
+  const labels = new Uint8Array(n), weak = new Uint8Array(n);
+  for (let i = 0; i < n; i++) weak[i] = prob[i] > threshold - 0.2 ? 1 : 0;
+  for (const [a, b] of runs(weak)) {
+    let strong = false;
+    for (let i = a; i < b && !strong; i++) strong = prob[i] > threshold;
+    if (strong) labels.fill(1, a, b);
+  }
+  return labels;
 }
 
 export function classifyFrames(energyDb, zcrHz, th, cfg, hopS) {
@@ -169,10 +187,23 @@ export function detect(input, sr, options = {}) {
   const zcrHz = zcr.map((z) => z * sr);
   const duration = x.length / sr;
   const thresholds = computeThresholds(energyDb, zcrHz, cfg);
-  const raw = classifyFrames(energyDb, zcrHz, thresholds, cfg, hopS);
-  const segments = cfg.postprocess
-    ? postprocess(raw, hopS, duration, cfg.minSilenceMs, cfg.minSpeechMs, cfg.padMs)
-    : labelsToSegments(raw, hopS).map(([s, e]) => [round4(s), round4(Math.min(e, duration))]);
+  let raw = classifyFrames(energyDb, zcrHz, thresholds, cfg, hopS);
+  const toSegments = (lab) => (cfg.postprocess
+    ? postprocess(lab, hopS, duration, cfg.minSilenceMs, cfg.minSpeechMs, cfg.padMs)
+    : labelsToSegments(lab, hopS).map(([s, e]) => [round4(s), round4(Math.min(e, duration))]));
+  let segments = toSegments(raw);
+  thresholds.yontem = 'klasik';
+  if (cfg.noiseMode !== 'kapali') {
+    const ratio = duration ? segments.reduce((a, [s, e]) => a + (e - s), 0) / duration : 0;
+    // Gürültü konuşmayla aynı seviyeye çıkınca klasik eşik kaydın neredeyse tamamını konuşma
+    // sayar; o zaman enerji + bant SNR + periyodikliği birleştiren model devreye girer.
+    if (cfg.noiseMode === 'acik' || ratio > cfg.robustSwitchRatio) {
+      const prob = speechProbability(robustFeatures(x, sr, cfg.frameMs, cfg.hopMs));
+      raw = classifyProbability(prob, cfg.robustThreshold);
+      segments = toSegments(raw);
+      thresholds.yontem = 'gurultulu';
+    }
+  }
   const speech = segments.reduce((a, [s, e]) => a + (e - s), 0);
   return { sr, duration, hopS, energyDb, zcr, raw, segments, thresholds,
     speechDuration: speech, speechRatio: duration ? speech / duration : 0 };
