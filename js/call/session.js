@@ -7,6 +7,9 @@ const ICE = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'stun:global.stun.twilio.com:3478' },
+  // Doğrudan bağlantı kurulamayan ağlar (bazı mobil operatörler) için ücretsiz,
+  // herkese açık aktarma sunucusu. Çalışmazsa Görüşme › Ayarlar'dan kendi TURN sunucunuzu girin.
+  { urls: 'turn:freestun.net:3478', username: 'free', credential: 'free' },
 ];
 const PREFIX = 'duraksiz-oda-';
 

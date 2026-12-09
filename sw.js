@@ -1,6 +1,6 @@
 // Çevrimdışı çalışma için önbellek (yalnızca tarayıcı/PWA sürümünde).
 // Önce ağdan güncel dosya istenir; internet yoksa önbellekteki sürüm kullanılır.
-const CACHE = 'duraksiz-v3';
+const CACHE = 'duraksiz-v4';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'css/app.css', 'fonts/Archivo.ttf', 'js/app.js'])));
   self.skipWaiting();
