@@ -1,4 +1,5 @@
 // Ses giriş/çıkış: dosya çözme, kayıt, çalma.
+import { normalizeLoudness } from '../dsp/loudness.js';
 
 let ctx = null;
 export function audioContext() {
@@ -20,7 +21,9 @@ export async function decodeFile(file) {
     throw new Error('Bu dosya okunamadı. WAV, MP3, M4A veya OGG biçiminde bir ses dosyası seçin.');
   }
   if (audio.duration > MAX_SECONDS) throw new Error('Kayıt 20 dakikadan uzun. Daha kısa bir dosya seçin.');
-  return { data: mixdown(audio), sr: audio.sampleRate };
+  // kısık kaydedilmiş dosyaları yükselt; zaten yüksek olanlara dokunma
+  const { data } = normalizeLoudness(mixdown(audio), audio.sampleRate, { onlyBoost: true });
+  return { data, sr: audio.sampleRate };
 }
 
 export function mixdown(audio) {
@@ -145,6 +148,8 @@ export class Recorder {
     let o = 0;
     for (const c of this.chunks) { out.set(c, o); o += c.length; }
     this.chunks = [];
-    return { data: out, sr: this.sr };
+    // telefon mikrofonları kısık kaydeder: konuşmayı hedef seviyeye getir
+    const { data, gainDb } = normalizeLoudness(out, this.sr);
+    return { data, sr: this.sr, gainDb };
   }
 }

@@ -1,5 +1,6 @@
 // Kayıt geçmişi (IndexedDB) ve küçük ayarlar (localStorage).
 import { encodeWav, decodeWav } from './dsp/wav.js';
+import { normalizeLoudness } from './dsp/loudness.js';
 
 const DB = 'duraksiz';
 let dbp = null;
@@ -43,7 +44,9 @@ export async function listRecordings() {
 export async function loadRecording(id) {
   const rec = await tx('readonly', (s) => s.get(id));
   if (!rec) throw new Error('Kayıt bulunamadı');
-  const { data, sr } = decodeWav(await rec.wav.arrayBuffer());
+  const { data: raw, sr } = decodeWav(await rec.wav.arrayBuffer());
+  // eski sürümde kısık kaydedilmiş kayıtlar da yüksek çalsın
+  const { data } = normalizeLoudness(raw, sr, { onlyBoost: true });
   return { ...rec, data, sr };
 }
 
