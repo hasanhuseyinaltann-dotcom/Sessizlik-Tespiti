@@ -49,6 +49,17 @@ function driveCurve(k) {
   return c;
 }
 
+function softLimitCurve(knee, ceiling) {
+  const n = 2048, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 4 - 2; // -2..2 aralığı (makeup sonrası taşmalar için)
+    const a = Math.abs(x);
+    const y = a <= knee ? a : knee + (ceiling - knee) * Math.tanh((a - knee) / (ceiling - knee));
+    c[i] = Math.sign(x) * y;
+  }
+  return c;
+}
+
 let workletReady = new WeakMap();
 
 /**
@@ -65,15 +76,20 @@ export async function createLiveVoice(ctx, micStream) {
   const muteGain = ctx.createGain();
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -18; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.15;
+  // karşı tarafa giden sesi yükselt; son aşamadaki sınırlayıcı patlamayı önler
   const makeup = ctx.createGain();
-  makeup.gain.value = 1.4;
+  makeup.gain.value = 1.7;
+  // yumuşak tepe sınırlayıcı: 0,7'ye kadar dokunmaz, üstünü 0,98'e doğru yumuşakça büker
+  const limiter = ctx.createWaveShaper();
+  limiter.curve = softLimitCurve(0.7, 0.98);
+  limiter.oversample = '2x';
   const dest = ctx.createMediaStreamDestination();
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 1024;
   const monitor = ctx.createGain();
   monitor.gain.value = 0;
   src.connect(fx);
-  comp.connect(makeup).connect(muteGain);
+  comp.connect(makeup).connect(limiter).connect(muteGain);
   muteGain.connect(dest);
   muteGain.connect(analyser);
   muteGain.connect(monitor).connect(ctx.destination);
@@ -152,7 +168,7 @@ export async function createLiveVoice(ctx, micStream) {
     },
     stop() {
       for (const n of chain) { try { n.stop?.(); n.disconnect(); } catch { /* yok say */ } }
-      for (const n of [src, fx, comp, makeup, muteGain, analyser, monitor]) { try { n.disconnect(); } catch { /* yok say */ } }
+      for (const n of [src, fx, comp, makeup, limiter, muteGain, analyser, monitor]) { try { n.disconnect(); } catch { /* yok say */ } }
       micStream.getTracks().forEach((t) => t.stop());
     },
   };

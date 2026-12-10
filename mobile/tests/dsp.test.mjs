@@ -118,3 +118,23 @@ test('Görüşmede her ses tipinin canlı karşılığı var', () => {
   for (const v of VOICES) assert.ok(LIVE_PRESETS[v.id], v.id + ' canlı sürümü yok');
   assert.ok(Math.abs(LIVE_PRESETS.tavsan.worklet.pitch - 2 ** (8 / 12)) < 1e-9);
 });
+
+test('Kısık kayıt hedef seviyeye yükselir, tepe sınırı aşılmaz', async () => {
+  const { normalizeLoudness, activeLevelDb } = await import('../www/js/dsp/loudness.js');
+  const quiet = synth().map((v) => v * 0.02); // yaklaşık -40 dBFS konuşma
+  const before = activeLevelDb(quiet, SR);
+  const { data, gainDb } = normalizeLoudness(quiet, SR);
+  const after = activeLevelDb(data, SR);
+  const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  assert.ok(before < -35, 'önce ' + before);
+  assert.ok(Math.abs(after - -18) < 2.5, 'sonra ' + after);
+  assert.ok(gainDb > 15);
+  assert.ok(peak <= 0.97 + 1e-6, 'tepe ' + peak);
+  // ani çok yüksek bir ses (ör. alkış) sınırlanır
+  const loud = Float32Array.from(quiet); loud[SR] = 0.9;
+  const lim = normalizeLoudness(loud, SR).data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  assert.ok(lim <= 0.97 + 1e-6, 'sınırlayıcı ' + lim);
+  // yalnızca yükselt modunda yüksek kayda dokunulmaz
+  const strong = synth();
+  assert.equal(normalizeLoudness(strong, SR, { onlyBoost: true }).gainDb, 0);
+});
