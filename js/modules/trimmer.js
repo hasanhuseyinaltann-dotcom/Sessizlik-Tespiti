@@ -9,7 +9,6 @@ import { pickRecording } from '../ui/picker.js';
 import { saveRecording, bumpStats, getPref, setPref } from '../store.js';
 import { shareAudio, shareBlob, stamp } from '../share.js';
 import { VOICES } from '../dsp/effects.js';
-import { TRIM_CONFIG } from '../dsp/vad.js';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -18,7 +17,7 @@ const SENS = {
   orta: { label: 'Orta', marginRatio: 0.2, minMarginDb: 3, hint: 'Çoğu kayıt için önerilen' },
   yuksek: { label: 'Yüksek', marginRatio: 0.12, minMarginDb: 2, hint: 'Fısıltı ve uzak sesleri de tutar' },
 };
-const DEFAULTS = { v: 2, sens: 'orta', minSilenceMs: 400, keepPauseMs: 200, bandpass: true, adaptive: true, noiseMode: 'otomatik' };
+const DEFAULTS = { v: 3, sens: 'orta', minSilenceMs: 300, keepPauseMs: 150, bandpass: true, adaptive: true, noiseMode: 'otomatik' };
 const NOISE_MODES = {
   otomatik: { label: 'Otomatik', hint: 'Kayıt gürültülüyse gürültüye dayanıklı yöntem kendiliğinden devreye girer' },
   acik: { label: 'Her zaman', hint: 'Kafe, sokak, araç içi gibi ortamlardaki kayıtlar için' },
@@ -28,8 +27,8 @@ const NOISE_MODES = {
 export function mount(root, { incoming, go } = {}) {
   root.dataset.mode = 'cut';
   let settings = { ...DEFAULTS, ...getPref('trim', {}) };
-  // eski sürümün kısa duraksamaları da silen ayarlarını yeni varsayılanlara taşı
-  if ((settings.v || 1) < 2) settings = { ...settings, v: 2, minSilenceMs: 400, keepPauseMs: 200 };
+  // bir önceki sürümün (v2) ayarları kaydedildiyse eski, daha iyi kırpan değerlere dön
+  if (settings.v === 2) settings = { ...settings, v: 3, minSilenceMs: 300, keepPauseMs: 150 };
   let src = null; // {data, sr, name}
   let analysis = null;
   let trimmed = null;
@@ -50,8 +49,8 @@ export function mount(root, { incoming, go } = {}) {
 
   function options() {
     const s = SENS[settings.sens];
-    return { ...TRIM_CONFIG, noiseMode: settings.noiseMode || 'otomatik', marginRatio: s.marginRatio, minMarginDb: s.minMarginDb, minSilenceMs: settings.minSilenceMs,
-      bandpass: settings.bandpass, adaptive: settings.adaptive };
+    return { noiseMode: settings.noiseMode || 'otomatik', marginRatio: s.marginRatio, minMarginDb: s.minMarginDb, minSilenceMs: settings.minSilenceMs,
+      bandpass: settings.bandpass, adaptive: settings.adaptive, padMs: 40 };
   }
 
   // ---------------------------------------------------------------- 1. kaynak
