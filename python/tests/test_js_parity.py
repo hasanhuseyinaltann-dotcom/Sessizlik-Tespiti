@@ -71,3 +71,13 @@ def test_noisy_mode_agrees(tmp_path, kind, sr_out):
         assert js["thresholds"]["yontem"] == py.thresholds["yontem"]
         agreement = evaluate(py.segments, [tuple(s) for s in js["segments"]], py.duration)
         assert agreement.f1 > 0.97, (opts, agreement.f1)
+
+
+@pytest.mark.parametrize("wav", DATA[:3], ids=lambda p: p.stem)
+def test_trimming_preset_agrees(wav):
+    """Kırpıcının sınır uzatmalı ayarları iki sürümde aynı bölütleri verir."""
+    x, sr = load_audio(wav)
+    py = detect(x, sr, VADConfig.for_trimming(bandpass=False))
+    js = run_js(wav, {"bandpass": False, "minSilenceMs": 400, "padMs": 80, "postPadMs": 150,
+                      "extendBackMs": 250, "extendFwdMs": 350, "extendMarginDb": 4})
+    assert [tuple(s) for s in js["segments"]] == [tuple(s) for s in py.segments]

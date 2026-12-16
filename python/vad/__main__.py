@@ -33,7 +33,7 @@ def main(argv=None):
     p.add_argument("--labels", help="sonuçları Audacity etiketi olarak yaz")
     p.add_argument("--plot", help="grafiği bu PNG dosyasına kaydet")
     p.add_argument("--trim", help="sessizliği silinmiş kaydı bu WAV dosyasına yaz")
-    p.add_argument("--keep-pause-ms", type=float, default=120.0)
+    p.add_argument("--keep-pause-ms", type=float, default=200.0)
     p.add_argument("--json", action="store_true")
     a = p.parse_args(argv)
 
@@ -42,6 +42,17 @@ def main(argv=None):
                     bandpass=not a.no_filter, postprocess=not a.no_post)
     x, sr = load_audio(a.audio)
     res = detect(x, sr, cfg)
+    if a.trim:
+        # kırpma için sözü kesmeyen ayarlar (sınır uzatma + sonda daha fazla pay)
+        from dataclasses import replace
+        tcfg = VADConfig.for_trimming(**{k: v for k, v in cfg.to_dict().items()
+                                         if k not in ("min_silence_ms", "pad_ms", "post_pad_ms", "extend_back_ms",
+                                                      "extend_fwd_ms", "extend_margin_db")})
+        if a.min_silence_ms != 200.0:
+            tcfg = replace(tcfg, min_silence_ms=a.min_silence_ms)
+        trim_segments = detect(x, sr, tcfg).segments
+    else:
+        trim_segments = res.segments
     out = {"dosya": a.audio, "sure_s": round(res.duration, 3),
            "konusma_s": round(res.speech_duration, 3), "konusma_orani": round(res.speech_ratio, 3),
            "esikler": {k: (round(v, 2) if isinstance(v, float) else v) for k, v in res.thresholds.items()},
@@ -56,7 +67,7 @@ def main(argv=None):
         from .visualize import plot_result
         plot_result(x, sr, res, read_labels(a.ref) if a.ref else None, a.audio, a.plot)
     if a.trim:
-        tr = trim_silence(x, sr, res.segments, a.keep_pause_ms)
+        tr = trim_silence(x, sr, trim_segments, a.keep_pause_ms)
         save_wav(a.trim, tr.audio, sr)
         out["kirpma"] = {"yeni_sure_s": round(tr.new_duration, 3),
                          "kazanilan_s": round(tr.saved_seconds, 3),

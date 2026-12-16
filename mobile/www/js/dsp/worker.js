@@ -1,5 +1,6 @@
 // Ağır ses işlemlerini arayüzü dondurmadan arka planda çalıştırır.
-import { detect, trimSilence, trimEdges } from './vad.js';
+import { detect, trimSilence, trimEdges, TRIM_CONFIG } from './vad.js';
+import { normalizeLoudness } from './loudness.js';
 import { render } from './effects.js';
 import { reverse } from './stretch.js';
 import { voiceSimilarity } from './similarity.js';
@@ -11,12 +12,18 @@ export const OPS = {
       speechDuration: r.speechDuration, speechRatio: r.speechRatio, hopS: r.hopS,
       energyDb: Float32Array.from(r.energyDb) };
   },
-  trim: ({ data, sr, segments, keepPauseMs }) => trimSilence(data, sr, segments, keepPauseMs),
+  trim: ({ data, sr, segments, keepPauseMs }) => {
+    const r = trimSilence(data, sr, segments, keepPauseMs);
+    r.audio = normalizeLoudness(r.audio, sr, { onlyBoost: true }).data; // kırpılmış kayıt kısık kalmasın
+    return r;
+  },
   render: ({ data, sr, options }) => ({ audio: render(data, sr, options) }),
   // oyun: baş/son sessizliği kırp, sonra ters çevir
   prepareReverse: ({ data, sr }) => {
-    const r = detect(data, sr, { padMs: 60 });
-    const clean = r.segments.length ? trimEdges(data, sr, r.segments, 80) : data;
+    // kelimenin başı/sonu kesilmesin diye kırpıcıyla aynı sınır uzatmalı ayarlar
+    const r = detect(data, sr, TRIM_CONFIG);
+    const edged = r.segments.length ? trimEdges(data, sr, r.segments, 80) : data;
+    const clean = normalizeLoudness(edged, sr, { onlyBoost: true }).data;
     return { clean, reversed: reverse(clean), hasSpeech: r.segments.length > 0 };
   },
   similarity: ({ a, srA, b, srB }) => ({ score: voiceSimilarity(a, srA, b, srB) }),

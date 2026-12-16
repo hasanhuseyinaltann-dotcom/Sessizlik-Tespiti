@@ -90,8 +90,16 @@ export async function createLiveVoice(ctx, micStream) {
   monitor.gain.value = 0;
   src.connect(fx);
   comp.connect(makeup).connect(limiter).connect(muteGain);
-  muteGain.connect(dest);
-  muteGain.connect(analyser);
+  // yankı bastırıcı kapısı: karşı taraf konuşurken hoparlörden sızan sesi kısar (echo-gate.js)
+  const gate = ctx.createGain();
+  muteGain.connect(gate);
+  gate.connect(dest);
+  gate.connect(analyser);
+  // mikrofonun efektlerden önceki seviyesi (konuşuyor mu, yoksa yankı mı?)
+  const inAnalyser = ctx.createAnalyser();
+  inAnalyser.fftSize = 1024;
+  src.connect(inAnalyser);
+  const inBuf = new Float32Array(inAnalyser.fftSize);
   muteGain.connect(monitor).connect(ctx.destination);
 
   let chain = []; // fx çıkışıyla compressor arasındaki düğümler
@@ -160,6 +168,16 @@ export async function createLiveVoice(ctx, micStream) {
     get voice() { return voice; },
     setVoice: build,
     setMuted(m) { muteGain.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.02); },
+    /** Yankı kapısının kazancı: hızlı açılır (10 ms), yavaş kapanır (60 ms) ki söz kesilmesin. */
+    setGate(g) {
+      const now = gate.gain.value;
+      gate.gain.setTargetAtTime(g, ctx.currentTime, g > now ? 0.01 : 0.06);
+    },
+    inputDb() {
+      inAnalyser.getFloatTimeDomainData(inBuf);
+      let s = 0; for (const v of inBuf) s += v * v;
+      return 10 * Math.log10(s / inBuf.length + 1e-12);
+    },
     setMonitor(on) { monitor.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02); },
     level() {
       analyser.getFloatTimeDomainData(buf);
@@ -168,7 +186,7 @@ export async function createLiveVoice(ctx, micStream) {
     },
     stop() {
       for (const n of chain) { try { n.stop?.(); n.disconnect(); } catch { /* yok say */ } }
-      for (const n of [src, fx, comp, makeup, limiter, muteGain, analyser, monitor]) { try { n.disconnect(); } catch { /* yok say */ } }
+      for (const n of [src, fx, comp, makeup, limiter, muteGain, gate, analyser, inAnalyser, monitor]) { try { n.disconnect(); } catch { /* yok say */ } }
       micStream.getTracks().forEach((t) => t.stop());
     },
   };

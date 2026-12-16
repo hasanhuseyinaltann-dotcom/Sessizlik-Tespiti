@@ -40,6 +40,19 @@ Klasik enerji eşiği, gürültü kayıt boyunca değiştiğinde (trafik, klima,
 
 Temiz ve durağan gürültülü kayıtlarda klasik yöntem kullanılmaya devam eder, sonuçlar değişmez. Kalabalık konuşmacıyla aynı yükseklikteyse (0 dB) her iki yöntem de ayırt edemez; bu, sinyal özniteliklerine dayalı yöntemlerin bilinen sınırıdır.
 
+### Kırpmada sözün kesilmemesi
+
+Kırpma için ayrı bir ayar seti kullanılır (`VADConfig.for_trimming()`): konuşma bölümlerinin sınırları ses o andaki gürültü seviyesine inene kadar uzatılır ve sona daha fazla pay bırakılır. Test kayıtlarında, başı ya da sonu 20 ms'den fazla kesilen kelime oranı:
+
+| Ortam | Başı kesilen (önce → sonra) | Sonu kesilen (önce → sonra) | Korunan konuşma |
+|---|---|---|---|
+| Temiz | %7 → %3 | %5 → %2 | %97,5 → %99,2 |
+| Şiddeti değişen gürültü, 5 dB | %19 → %4 | %47 → %4 | %85,5 → %97,9 |
+| Beyaz gürültü, 5 dB | %30 → %17 | %57 → %12 | %78 → %91 |
+| Kalabalık uğultusu, 10 dB | %21 → %2 | %51 → %1 | %77 → %93,5 |
+
+Bedeli, kelimelerin çevresinde doğal bir pay kaldığı için sessizliğin bir kısmının daha az silinmesidir (temiz kayıtta %90 yerine %75).
+
 Tüm tablo ve grafikler `python/results/` klasöründedir.
 
 ## Python (algoritma)
@@ -51,7 +64,7 @@ pip install -r requirements.txt
 # tek kayıt üzerinde
 python -m vad kayit.wav                          # konuşma bölümlerini yazdır
 python -m vad kayit.wav --plot sonuc.png         # dalga formu + enerji + ZCR grafiği
-python -m vad kayit.wav --trim kirpilmis.wav     # sessizlikleri sil
+python -m vad kayit.wav --trim kirpilmis.wav     # sessizlikleri sil (söz kesilmesin diye sınır uzatmalı ayarlar)
 python -m vad kayit.wav --ref kayit.txt          # Audacity etiketiyle karşılaştır (doğruluk, kesinlik, duyarlılık, F1)
 
 # test kümesi ve deneyler (raporlardaki tüm tablo ve şekiller)

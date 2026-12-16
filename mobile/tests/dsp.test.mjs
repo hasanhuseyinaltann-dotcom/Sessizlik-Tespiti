@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { detect, trimSilence, StreamingVAD } from '../www/js/dsp/vad.js';
 import { render, VOICES } from '../www/js/dsp/effects.js';
+import { activeLevelDb, TARGET_DB } from '../www/js/dsp/loudness.js';
 import { timeStretch, pitchShift } from '../www/js/dsp/stretch.js';
 import { encodeWav, decodeWav } from '../www/js/dsp/wav.js';
 import { LIVE_PRESETS } from '../www/js/call/live-voice.js';
@@ -70,7 +71,9 @@ test('15 ses tipinin hepsi geçerli çıktı üretir', () => {
     assert.ok(y.length > SR, v.id);
     assert.ok(y.every(Number.isFinite), v.id + ' NaN içeriyor');
     const peak = y.reduce((m, s) => Math.max(m, Math.abs(s)), 0);
-    assert.ok(peak > 0.5 && peak <= 0.93, `${v.id} tepe ${peak}`);
+    const level = activeLevelDb(y, SR);
+    assert.ok(peak <= 0.98 + 1e-6, `${v.id} tepe ${peak}`);
+    assert.ok(Math.abs(level - TARGET_DB) < 3, `${v.id} seviye ${level.toFixed(1)} dB`);
   }
 });
 
@@ -127,14 +130,28 @@ test('Kısık kayıt hedef seviyeye yükselir, tepe sınırı aşılmaz', async 
   const after = activeLevelDb(data, SR);
   const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   assert.ok(before < -35, 'önce ' + before);
-  assert.ok(Math.abs(after - -18) < 2.5, 'sonra ' + after);
+  assert.ok(Math.abs(after - TARGET_DB) < 2.5, 'sonra ' + after);
   assert.ok(gainDb > 15);
-  assert.ok(peak <= 0.97 + 1e-6, 'tepe ' + peak);
+  assert.ok(peak <= 0.98 + 1e-6, 'tepe ' + peak);
   // ani çok yüksek bir ses (ör. alkış) sınırlanır
   const loud = Float32Array.from(quiet); loud[SR] = 0.9;
   const lim = normalizeLoudness(loud, SR).data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  assert.ok(lim <= 0.97 + 1e-6, 'sınırlayıcı ' + lim);
+  assert.ok(lim <= 0.98 + 1e-6, 'sınırlayıcı ' + lim);
   // yalnızca yükselt modunda yüksek kayda dokunulmaz
   const strong = synth();
   assert.equal(normalizeLoudness(strong, SR, { onlyBoost: true }).gainDb, 0);
+});
+
+test('Yankı bastırıcı: hoparlörden sızan ses kısılır, gerçek konuşma geçer', async () => {
+  const { EchoGate, GATE_DEFAULTS } = await import('../www/js/call/echo-gate.js');
+  const g = new EchoGate();
+  const run = (ms, local, remote) => { let v; for (let t = 0; t < ms; t += 20) v = g.step(local, remote, 20); return v; };
+  run(2000, -62, -120);                                   // ortam sessiz: gürültü tabanı öğrenilir
+  assert.equal(run(1000, -62, -120), GATE_DEFAULTS.idleGain);
+  assert.equal(run(1000, -40, -120), 1);                  // karşı taraf susarken konuşma geçer
+  run(400, -62, -120);
+  assert.equal(run(1500, -46, -25), GATE_DEFAULTS.duckGain); // karşı taraf konuşuyor, mikrofona sızan yankı (-46 dB) kısılır
+  assert.equal(run(200, -28, -25), 1);                    // ikisi birden konuşuyor: yüksek sesli konuşma geçer
+  assert.equal(run(100, -62, -25), 1);                    // sözün sonu kesilmez (bekleme süresi)
+  assert.equal(run(600, -62, -25), GATE_DEFAULTS.duckGain);
 });

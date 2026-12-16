@@ -2,6 +2,7 @@
 // her platformda aynı sonucu verir ve Web Worker içinde çalışabilir.
 import { biquad, applyBiquad } from './filters.js';
 import { pitchShift, timeStretch, resample, reverse } from './stretch.js';
+import { normalizeLoudness } from './loudness.js';
 
 // ------------------------------------------------------------ yapı taşları
 const lfo = (i, sr, hz, phase = 0) => Math.sin((2 * Math.PI * hz * i) / sr + phase);
@@ -226,5 +227,6 @@ export function render(x, sr, { voice = 'normal', speed = 1, keepPitch = true, r
   let y = proc(Float32Array.from(x), sr);
   if (Math.abs(speed - 1) > 1e-3) y = keepPitch ? timeStretch(y, sr, speed) : resample(y, speed);
   if (reversed) y = reverse(y);
-  return normalize(y, 0.92);
+  // tepe değere göre değil konuşma seviyesine göre ayarla: tek bir ani ses tüm kaydı kısmasın
+  return normalizeLoudness(y, sr).data;
 }
