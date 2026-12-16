@@ -3,6 +3,7 @@ import { audioContext, stopPlayback } from '../audio/engine.js';
 import { createLiveVoice } from '../call/live-voice.js';
 import { CallSession } from '../call/session.js';
 import { DEFAULT_SIGNAL_URL } from '../call/signal.js';
+import { EchoGate, rmsDb } from '../call/echo-gate.js';
 import { VOICES } from '../dsp/effects.js';
 import { el, esc, sheet, toast, haptic } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -20,6 +21,8 @@ export function mount(root) {
   let remoteAudio = null;
   let remoteLevel = null;
   let raf = 0;
+  let gateTimer = 0;
+  let gate = null;
   let startedAt = 0;
   let previewing = false;
 
@@ -193,7 +196,7 @@ export function mount(root) {
       ctx.createMediaStreamSource(stream).connect(a);
       remoteLevel = a;
     } catch { remoteLevel = null; }
-    window.__duraksizCall = { remote: () => remoteLevel, session: () => session };
+    window.__duraksizCall = { remote: () => remoteLevel, session: () => session, gate: () => gate };
   }
 
   // ---------------------------------------------------------------- görüşme
@@ -249,6 +252,7 @@ export function mount(root) {
       if (on) toast('Kulaklık takılı değilse karşı taraf yankı duyabilir.');
     };
     root.querySelector('#hangup').onclick = () => session?.hangup();
+    startEchoGate();
     tick();
   }
 
@@ -269,6 +273,22 @@ export function mount(root) {
     return Math.sqrt(s / b.length);
   };
   const toPct = (r) => Math.max(0, Math.min(100, ((20 * Math.log10(r + 1e-6) + 55) / 50) * 100));
+
+  // yankı bastırıcı: her 20 ms'de mikrofon ve karşı taraf seviyesine bakıp giden sesi ayarlar
+  function startEchoGate() {
+    clearInterval(gateTimer);
+    gate = new EchoGate();
+    const buf = new Float32Array(2048);
+    let last = performance.now();
+    gateTimer = setInterval(() => {
+      if (!live) return;
+      const now = performance.now();
+      let remoteDb = -120;
+      if (remoteLevel) { remoteLevel.getFloatTimeDomainData(buf); remoteDb = rmsDb(buf); }
+      live.setGate(gate.step(live.inputDb(), remoteDb, now - last));
+      last = now;
+    }, 20);
+  }
 
   function tick() {
     cancelAnimationFrame(raf);
@@ -300,6 +320,8 @@ export function mount(root) {
 
   function cleanupCall() {
     cancelAnimationFrame(raf);
+    clearInterval(gateTimer);
+    gate = null;
     if (session && !session.ended) session.hangup();
     session = null;
     stopLive();

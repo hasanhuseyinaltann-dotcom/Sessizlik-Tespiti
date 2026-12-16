@@ -2,7 +2,7 @@
 // Kısa zamanlı enerji (RMS, dB) + sıfır geçiş oranı, adaptif çift eşik,
 // ZCR ile sürtünmeli ünsüz yakalama ve son işleme.
 import { speechBandpass } from './filters.js';
-import { robustFeatures, speechProbability } from './spectral.js';
+import { robustFeatures, speechProbability, movingMin, movingMean } from './spectral.js';
 
 export const DEFAULT_CONFIG = Object.freeze({
   frameMs: 25,
@@ -27,6 +27,10 @@ export const DEFAULT_CONFIG = Object.freeze({
   minSilenceMs: 200,
   minSpeechMs: 80,
   padMs: 30,
+  postPadMs: null,     // sondaki pay (boşsa padMs)
+  extendBackMs: 0,     // sınırı gürültü tabanına kadar geriye uzatma sınırı
+  extendFwdMs: 0,
+  extendMarginDb: 4,
 });
 
 const msToSamples = (ms, sr) => Math.max(1, Math.round((ms * sr) / 1000));
@@ -153,14 +157,43 @@ export function mergeClose(segs, minGapS) {
   return out;
 }
 
-export function postprocess(labels, hopS, duration, minSilenceMs, minSpeechMs, padMs) {
+/** Çerçeve enerjisinin zamanla değişen gürültü tabanı (postprocess.local_floor). */
+export function localFloor(eDb, hopS, windowS = 1.5) {
+  const d = Math.max(3, Math.round(windowS / hopS));
+  return movingMean(movingMin(eDb, d), Math.max(3, Math.floor(d / 4)));
+}
+
+/** Bölüt sınırlarını enerji gürültü tabanı + marginDb'nin üstünde kaldıkça uzatır (postprocess.extend_boundaries). */
+export function extendBoundaries(segs, eDb, hopS, backS, fwdS, marginDb) {
+  const floor = localFloor(eDb, hopS);
+  const n = eDb.length;
+  const loud = (i) => eDb[i] > floor[i] + marginDb;
+  return segs.map(([s, e]) => {
+    let a = Math.round(s / hopS), b = Math.min(n, Math.round(e / hopS));
+    const limA = Math.max(0, a - Math.round(backS / hopS)), limB = Math.min(n, b + Math.round(fwdS / hopS));
+    while (a > limA && loud(a - 1)) a--;
+    while (b < limB && loud(b)) b++;
+    return [a * hopS, b * hopS];
+  });
+}
+
+export function postprocess(labels, hopS, duration, minSilenceMs, minSpeechMs, padMs, opts = {}) {
+  const { eDb = null, extendBackMs = 0, extendFwdMs = 0, extendMarginDb = 4, postPadMs = null } = opts;
   let segs = labelsToSegments(labels, hopS);
   segs = mergeClose(segs, minSilenceMs / 1000);
   segs = segs.filter(([s, e]) => e - s >= minSpeechMs / 1000);
-  const pad = padMs / 1000;
-  segs = mergeClose(segs.map(([s, e]) => [Math.max(0, s - pad), Math.min(duration, e + pad)]), 0);
+  if (eDb && (extendBackMs || extendFwdMs)) {
+    segs = extendBoundaries(segs, eDb, hopS, extendBackMs / 1000, extendFwdMs / 1000, extendMarginDb);
+  }
+  const pre = padMs / 1000, post = (postPadMs ?? padMs) / 1000;
+  segs = mergeClose(segs.map(([s, e]) => [Math.max(0, s - pre), Math.min(duration, e + post)]), 0);
   return segs.map(([s, e]) => [round4(s), round4(e)]);
 }
+
+/** Sessizlik kırpma ayarları (VADConfig.for_trimming): söz yarıda kesilmez. */
+export const TRIM_CONFIG = Object.freeze({
+  minSilenceMs: 400, padMs: 80, postPadMs: 150, extendBackMs: 250, extendFwdMs: 350, extendMarginDb: 4,
+});
 
 const round4 = (v) => Math.round(v * 1e4) / 1e4;
 
@@ -189,12 +222,16 @@ export function detect(input, sr, options = {}) {
   const thresholds = computeThresholds(energyDb, zcrHz, cfg);
   let raw = classifyFrames(energyDb, zcrHz, thresholds, cfg, hopS);
   const toSegments = (lab) => (cfg.postprocess
-    ? postprocess(lab, hopS, duration, cfg.minSilenceMs, cfg.minSpeechMs, cfg.padMs)
+    ? postprocess(lab, hopS, duration, cfg.minSilenceMs, cfg.minSpeechMs, cfg.padMs, {
+      eDb: energyDb, extendBackMs: cfg.extendBackMs, extendFwdMs: cfg.extendFwdMs,
+      extendMarginDb: cfg.extendMarginDb, postPadMs: cfg.postPadMs })
     : labelsToSegments(lab, hopS).map(([s, e]) => [round4(s), round4(Math.min(e, duration))]));
   let segments = toSegments(raw);
   thresholds.yontem = 'klasik';
   if (cfg.noiseMode !== 'kapali') {
-    const ratio = duration ? segments.reduce((a, [s, e]) => a + (e - s), 0) / duration : 0;
+    // geçiş kararı kullanıcının kırpma ayarlarından bağımsız, sabit bir son işlemeyle verilir
+    const refSegs = postprocess(raw, hopS, duration, 200, 80, 30);
+    const ratio = duration ? refSegs.reduce((a, [s, e]) => a + (e - s), 0) / duration : 0;
     // Gürültü konuşmayla aynı seviyeye çıkınca klasik eşik kaydın neredeyse tamamını konuşma
     // sayar; o zaman enerji + bant SNR + periyodikliği birleştiren model devreye girer.
     if (cfg.noiseMode === 'acik' || ratio > cfg.robustSwitchRatio) {

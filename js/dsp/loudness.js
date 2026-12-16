@@ -51,11 +51,13 @@ export function limit(x, sr, ceiling = 0.97) {
 }
 
 /**
- * Konuşma seviyesini hedefe (varsayılan -18 dBFS) getirir.
+ * Konuşma seviyesini hedefe (varsayılan -14 dBFS) getirir.
  * onlyBoost: true ise yalnızca kısık sesi yükseltir, yüksek sesi kısmaz (hazır dosyalar için).
  * Döndürür: { data, gainDb }.
  */
-export function normalizeLoudness(x, sr, { targetDb = -18, maxGainDb = 30, onlyBoost = false, ceiling = 0.97 } = {}) {
+export const TARGET_DB = -14; // telefon hoparlöründe net duyulan konuşma seviyesi
+
+export function normalizeLoudness(x, sr, { targetDb = TARGET_DB, maxGainDb = 30, onlyBoost = false, ceiling = 0.98 } = {}) {
   const level = activeLevelDb(x, sr);
   if (level < -90) return { data: x, gainDb: 0 }; // tamamen sessiz kayıt
   let gainDb = Math.min(maxGainDb, targetDb - level);
